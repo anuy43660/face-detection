@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Detection & Token System</title>
+    <style>
+        body { text-align: center; font-family: Arial, sans-serif; }
+        video { border: 2px solid black; }
+        canvas { position: absolute; top: 0; left: 0; }
+        #tokens { font-size: 24px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <h2>Face Emotion Detection</h2>
+    <video id="video" width="500" height="400" autoplay></video>
+    <canvas id="canvas"></canvas>
+    <p id="tokens">Tokens: 0</p>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api"></script>
+    <script src="script.js"></script>
+    <script>const video = document.getElementById("video");
+        const tokenDisplay = document.getElementById("tokens");
+        let tokenCount = 0;
+        
+        // Models ko Load Karna
+        async function loadModels() {
+            await faceapi.nets.tinyFaceDetector.loadFromUri("/models");
+            await faceapi.nets.faceExpressionNet.loadFromUri("/models");
+            startVideo();
+        }
+        
+        // Webcam Start Karna
+        function startVideo() {
+            navigator.mediaDevices.getUserMedia({ video: {} })
+                .then(stream => { video.srcObject = stream; })
+                .catch(err => console.error(err));
+        }
+        
+        // Face Detection aur Expression Recognition
+        video.addEventListener("play", async () => {
+            const canvas = faceapi.createCanvasFromMedia(video);
+            document.body.append(canvas);
+            const displaySize = { width: video.width, height: video.height };
+            faceapi.matchDimensions(canvas, displaySize);
+        
+            setInterval(async () => {
+                const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions()).withFaceExpressions();
+                const resizedDetections = faceapi.resizeResults(detections, displaySize);
+                
+                canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+                faceapi.draw.drawDetections(canvas, resizedDetections);
+                faceapi.draw.drawFaceExpressions(canvas, resizedDetections);
+        
+                if (detections.length > 0) {
+                    const expressions = detections[0].expressions;
+                    let maxExpression = Object.keys(expressions).reduce((a, b) => expressions[a] > expressions[b] ? a : b);
+        
+                    if (maxExpression === "happy") {
+                        tokenCount = 10;
+                    } else if (maxExpression === "neutral") {
+                        tokenCount = 5;
+                    } else if (maxExpression === "sad") {
+                        tokenCount = 0;
+                    }
+        
+                    tokenDisplay.innerText = `Tokens: ${tokenCount}`;
+                }
+            }, 1000);
+        });
+        
+        // Models ko Load karna Start Karo
+        loadModels();
+        </script>
+</body>
+</html>
